@@ -31,8 +31,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ .Title }} | OurNeZt</title>
-  <link rel="icon" type="image/png" href="/static/img/ournezt-logo.png">
-  <link rel="apple-touch-icon" href="/static/img/ournezt-logo.png">
+  <link rel="icon" type="image/png" href="/static/img/ournezt-logo.png?v=c31b2464">
+  <link rel="apple-touch-icon" href="/static/img/ournezt-logo.png?v=c31b2464">
   <link href="/static/vendor/ui.css" rel="stylesheet" type="text/css" />
   <link href="/static/css/app.css?v=20260924-criterion-actions" rel="stylesheet" type="text/css" />
   <link href="/static/css/wabi-sabi.css?v=20261115-finance-colours" rel="stylesheet" type="text/css" />
@@ -42,7 +42,7 @@
   <header class="oz-navbar">
     <div class="oz-navbar-inner">
       <a class="oz-brand" href="{{ if .User }}/dashboard{{ else }}/{{ end }}" aria-label="OurNeZt home">
-        <img src="/static/img/ournezt-logo.png" alt="" width="40" height="40">
+        <img src="/static/img/ournezt-logo.png?v=c31b2464" alt="" width="40" height="40">
         <span>OurNeZt<span class="oz-brand-caption">A little room to plan.</span></span>
       </a>
       {{ if .User }}
