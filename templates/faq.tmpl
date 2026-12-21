@@ -1,33 +1,28 @@
 {{ define "faq" }}
 {{ template "partials/header" . }}
-<section class="card oz-panel">
-  <div class="card-body">
-    <div class="max-w-3xl">
-      <h1 class="card-title text-3xl">Housing Planning FAQ</h1>
-      <p class="mt-2 opacity-80">
-        Plain-language answers to common questions about eligibility, income, grants, CPF, and housing loans.
-      </p>
-    </div>
-    <div class="alert mt-4 border border-rose-200 bg-rose-50 text-base-content">
-      <span>
-        OurNeZt provides planning estimates, not an eligibility decision or financial advice. Housing policies can change and individual circumstances matter. Use your HDB Flat Eligibility letter and official sources for final confirmation.
-      </span>
-    </div>
+<header class="oz-page-heading">
+  <div class="oz-page-title-group">
+    <span class="oz-page-icon">{{ template "partials/nav_icon" "faq" }}</span>
+    <h1>FAQ</h1>
   </div>
-</section>
+</header>
 
-<nav class="card bg-base-100 shadow mt-6" aria-label="FAQ categories">
-  <div class="card-body py-4">
-    <h2 class="font-semibold">Jump to a topic</h2>
-    <div class="flex flex-wrap gap-2">
+<section class="card bg-base-100 shadow">
+  <div class="card-body">
+    <h2 class="card-title">Jump to a topic</h2>
+    <p class="text-sm opacity-75">Plain-language answers to common questions about eligibility, income, grants, CPF, and housing loans.</p>
+    <nav class="flex flex-wrap gap-2" aria-label="FAQ categories">
       <a class="btn btn-sm btn-outline" href="#deferred-income-assessment">Deferred Income Assessment</a>
       <a class="btn btn-sm btn-outline" href="#income-and-grants">Income and grants</a>
       <a class="btn btn-sm btn-outline" href="#cpf-and-cash">CPF and cash</a>
       <a class="btn btn-sm btn-outline" href="#housing-loans">Housing loans</a>
       <a class="btn btn-sm btn-outline" href="#housing-types">Housing types</a>
+    </nav>
+    <div class="alert oz-alert-soft text-sm">
+      <span>OurNeZt provides planning estimates, not an eligibility decision or financial advice. Housing policies can change and individual circumstances matter. Use your HDB Flat Eligibility letter and official sources for final confirmation.</span>
     </div>
   </div>
-</nav>
+</section>
 
 <div class="space-y-6 mt-6">
   <section id="deferred-income-assessment" class="card bg-base-100 shadow scroll-mt-24">
