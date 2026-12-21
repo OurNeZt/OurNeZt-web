@@ -1,7 +1,12 @@
 {{ define "partials/finance_icon" }}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-  {{ if eq . "income" }}<path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5"/>
-  {{ else if eq . "expenses" }}<path d="M12 15V4m-4 4 4-4 4 4M4 15v5h16v-5"/>
+  {{ if eq . "income" }}
+    <rect x="2" y="4" width="20" height="12" rx="2"/>
+    <circle cx="12" cy="10" r="3"/>
+    <path d="M6 10h.01M18 10h.01M4 20h16"/>
+  {{ else if eq . "expenses" }}
+    <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3.5-2-3.5 2-3.5-2Z"/>
+    <path d="M9 7h6M9 11h3m3 0h.01M9 15h6"/>
   {{ else if eq . "surplus" }}<path d="M4 7h16v13H4zM3 4h18v3H3zM9 12h6"/>
   {{ else if eq . "gross" }}<path d="M4 20h16M6 16v-4m6 4V8m6 8V4"/>
   {{ else if eq . "trend" }}<path d="M3 19h18M4 14l5-5 4 3 7-8m-5 0h5v5"/>
