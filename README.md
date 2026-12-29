@@ -8,8 +8,8 @@
   <a href="https://github.com/OurNeZt/OurNeZt-web/releases">
     <img src="https://img.shields.io/github/v/release/OurNeZt/OurNeZt-web?style=for-the-badge" alt="Latest Release">
   </a>
-  <a href="https://github.com/OurNeZt/OurNeZt-web/blob/stable/LICENSE">
-    <img src="https://img.shields.io/github/license/OurNeZt/OurNeZt-web?style=for-the-badge" alt="License">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue?style=for-the-badge" alt="License: AGPL-3.0-only">
   </a>
   <a href="https://github.com/OurNeZt/OurNeZt-web/pkgs/container/ournezt-web">
     <img src="https://img.shields.io/badge/GHCR-ournezt--web-blue?style=for-the-badge&logo=github" alt="GHCR Image">
@@ -851,7 +851,10 @@ For release preparation, use the release workflow instead of manually creating t
 
 ## License
 
-Distributed under the Apache License 2.0. See `LICENSE` for more information.
+Copyright 2026 OurNeZt
+
+OurNeZt Web is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+Bundled third-party assets retain their [upstream licenses](static/vendor/licenses/).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
