@@ -18,8 +18,8 @@
         {{ end }}
       </div>
       {{ if .Data.Families }}
-      <form method="get" action="/housing" class="flex gap-2 flex-wrap">
-        <select class="select select-bordered" name="family_id">
+      <form method="get" action="/housing" class="oz-household-switch">
+        <select class="select select-bordered" name="family_id" aria-label="Household">
           {{ range .Data.Families }}<option value="{{ .Id }}" {{ if eq $.Data.FamilyID .Id }}selected{{ end }}>{{ .Name }}</option>{{ end }}
         </select>
         <button class="btn btn-sm" type="submit">Switch</button>
