@@ -115,7 +115,7 @@ a, button, input, select, textarea, summary { -webkit-tap-highlight-color: trans
 .oz-eyebrow { color: var(--oz-secondary); text-transform: uppercase; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; margin-bottom: 0.75rem; }
 .oz-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; flex-shrink: 0; }
 .oz-household-switch { display: flex; align-items: center; gap: 0.5rem; }
-.oz-household-switch label { font-size: 0.875rem; color: var(--oz-secondary); }
+.oz-household-switch label { white-space: nowrap; font-size: 0.875rem; color: var(--oz-secondary); }
 .oz-household-switch .select { max-width: 15rem; }
 .oz-section-intro { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 2.3rem 0 1rem; }
 .oz-section-intro h2 { font-family: var(--oz-serif); font-size: 1.6rem; font-weight: 400; letter-spacing: -0.025em; }
