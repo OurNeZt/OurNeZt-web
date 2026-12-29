@@ -1,11 +1,11 @@
 module github.com/OurNeZt/ournezt-web
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/gin-gonic/gin v1.11.0
 	github.com/gorilla/csrf v1.7.3
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa
 	google.golang.org/grpc v1.83.2
 	google.golang.org/protobuf v1.36.11
@@ -35,7 +35,7 @@ require (
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/ugorji/go/codec v1.3.0 // indirect
 	golang.org/x/arch v0.20.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
