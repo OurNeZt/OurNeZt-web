@@ -7,13 +7,14 @@
     <p class="text-sm opacity-70">Assessment mode: {{ .Data.AssessmentModeLabel }}</p>
     <div class="grid md:grid-cols-3 gap-3 mt-2">
       <div class="stat bg-base-200 rounded-box"><div class="stat-title">Purchase Price</div><div class="stat-value oz-stat-value">{{ cents .Data.Housing.PurchasePriceCents }}</div></div>
-      <div class="stat bg-base-200 rounded-box"><div class="stat-title inline-flex items-center gap-1">Loan Amount{{ template "partials/help_tooltip" (dict "Key" "loan_amount" "Label" "Loan Amount") }}</div><div class="stat-value oz-stat-value">{{ cents .Data.EffectiveLoanAmountCents }}</div></div>
+      <div class="stat bg-base-200 rounded-box"><div class="stat-title inline-flex items-center gap-1">Loan Amount{{ template "partials/help_tooltip" (dict "Key" "loan_amount" "Label" "Loan Amount") }}</div><div class="stat-value oz-stat-value">{{ if .Data.Affordability }}{{ cents .Data.EffectiveLoanAmountCents }}{{ else }}Unavailable{{ end }}</div></div>
       <div class="stat bg-base-200 rounded-box"><div class="stat-title">Monthly Maintenance</div><div class="stat-value oz-stat-value">{{ cents .Data.Housing.MonthlyMaintenanceCents }}</div></div>
     </div>
   </div>
 </section>
 {{ template "partials/housing_evaluation" . }}
 {{ template "partials/housing_notes" . }}
+{{ if .Data.Affordability }}
 <section class="card bg-base-100 shadow mt-6">
   <div class="card-body">
     <h2 class="card-title inline-flex items-center gap-1">Total Initial Payment{{ template "partials/help_tooltip" (dict "Key" "initial_downpayment" "Label" "Total Initial Payment") }}</h2>
@@ -68,8 +69,9 @@
       <strong>Rating:</strong> {{ ratingLabel .Data.Affordability.Rating }}
       {{ template "partials/help_tooltip" (dict "Key" "rating" "Label" "Affordability Rating") }}
     </p>
-    <a class="btn btn-sm mt-3" href="/housing?family_id={{ .Data.FamilyID }}">Back</a>
+    <a class="btn btn-sm mt-3" href="/housing{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Back</a>
   </div>
 </section>
+{{ else }}<p class="alert mt-4" role="alert">Estimates are unavailable. Reload this page to try again.</p>{{ end }}
 {{ template "partials/footer" . }}
 {{ end }}

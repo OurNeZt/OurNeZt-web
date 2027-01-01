@@ -2,13 +2,13 @@
 {{ $csrf := .CSRFField }}
 {{ template "partials/header" . }}
 <section class="card bg-base-100 shadow"><div class="card-body gap-4">
-  <h1 class="card-title">Family Housing Checklist</h1>
-  <p class="text-sm opacity-75">Use the same criteria for every housing option in this family. Changes apply to all options; ratings and notes stay specific to each home.</p>
-  <a class="btn btn-sm self-start" href="/housing?family_id={{ .Data.FamilyID }}">Back to Housing</a>
+  <h1 class="card-title">Housing Checklist</h1>
+  <p class="text-sm opacity-75">Use the same criteria for all homes in your plan. Each home has its own ratings and notes.</p>
+  <a class="btn btn-sm self-start" href="/housing{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Back to Housing</a>
   <p class="text-sm">Rate each criterion from 1 (poor fit) to 5 (excellent fit). Leave weight blank for equal weighting (1). Higher weights give a criterion more influence.</p>
   <section class="card bg-base-200"><div class="card-body p-4"><h2 class="card-title text-base">Add criterion</h2>
   {{ if not .Data.Draft.Id }}{{ template "housing_criterion_form" (dict "Criterion" .Data.Draft "FamilyID" .Data.FamilyID "CSRFField" $csrf) }}
-  {{ else }}<a class="link" href="/housing/checklist?family_id={{ .Data.FamilyID }}">Add another criterion</a>{{ end }}
+  {{ else }}<a class="link" href="/housing/checklist{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Add another criterion</a>{{ end }}
   </div></section>
   {{ range .Data.Criteria }}
   <section class="card border border-base-300"><div class="card-body p-4 gap-3">

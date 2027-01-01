@@ -1,7 +1,7 @@
 package web
 
 import (
-	"net/http"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,13 +51,13 @@ type dashboardHousingChartRow struct {
 func (a *App) dashboard(c *gin.Context) {
 	user := userFromContext(c)
 	if user != nil && user.Role == "admin" {
-		c.Redirect(http.StatusFound, "/admin")
+		a.planRedirect(c, "/admin")
 		return
 	}
 
-	fResp, err := a.clients.Family.ListUserFamilies(a.grpcContext(c), &ourneztv1.ListUserFamiliesRequest{UserId: user.ID})
+	fResp, err := a.planningFamilies(c)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/families?error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/families?error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 	families := fResp.GetFamilies()
@@ -66,7 +66,7 @@ func (a *App) dashboard(c *gin.Context) {
 		return
 	}
 
-	familyID := c.Query("family_id")
+	familyID := planningFamilyID(c)
 	if familyID == "" {
 		familyID = families[0].GetId()
 	}
@@ -75,34 +75,45 @@ func (a *App) dashboard(c *gin.Context) {
 		ViewerUserId: user.ID,
 		FamilyId:     familyID,
 	})
-	if dashErr != nil {
-		c.Redirect(http.StatusFound, "/families?error="+urlQuerySafe(grpcMessage(dashErr)))
+	if dashErr != nil || dResp == nil {
+		if guestFrom(c) != nil {
+			a.calculationFailed(c, dashErr)
+			return
+		}
+		a.planRedirect(c, "/families?error="+urlQuerySafe(grpcMessage(dashErr)))
 		return
 	}
 
-	peopleResp, _ := a.clients.Person.ListPersonProfilesByFamily(a.grpcContext(c), &ourneztv1.ListPersonProfilesByFamilyRequest{
+	peopleResp, peopleErr := a.clients.Person.ListPersonProfilesByFamily(a.grpcContext(c), &ourneztv1.ListPersonProfilesByFamilyRequest{
 		ViewerUserId: user.ID,
 		FamilyId:     familyID,
 	})
-	housingResp, _ := a.clients.Housing.ListHousingOptions(a.grpcContext(c), &ourneztv1.ListHousingOptionsRequest{
+	if peopleErr != nil || peopleResp == nil {
+		a.calculationFailed(c, peopleErr)
+		return
+	}
+	housingResp, housingErr := a.clients.Housing.ListHousingOptions(a.grpcContext(c), &ourneztv1.ListHousingOptionsRequest{
+		PageSize:     100,
 		ViewerUserId: user.ID,
 		FamilyId:     familyID,
 	})
-	incomeResp, _ := a.clients.Income.CalculateHouseholdIncomeSummary(a.grpcContext(c), &ourneztv1.CalculateHouseholdIncomeSummaryRequest{
+	if housingErr != nil || housingResp == nil {
+		a.calculationFailed(c, housingErr)
+		return
+	}
+	incomeResp, incomeErr := a.clients.Income.CalculateHouseholdIncomeSummary(a.grpcContext(c), &ourneztv1.CalculateHouseholdIncomeSummaryRequest{
 		People: peopleResp.GetPeople(),
 	})
-	if incomeResp == nil {
-		incomeResp = &ourneztv1.HouseholdIncomeSummary{}
+	if incomeErr != nil || incomeResp == nil {
+		a.calculationFailed(c, incomeErr)
+		return
 	}
 	baseTakeHome := incomeResp.GetTakeHomeIncomeCents()
 	usesProjected := false
-	historyEntries := []*ourneztv1.IncomeHistoryEntry(nil)
-	historyResp, historyErr := a.clients.Person.ListIncomeHistoryByFamily(a.grpcContext(c), &ourneztv1.ListIncomeHistoryByFamilyRequest{
-		ViewerUserId: user.ID,
-		FamilyId:     familyID,
-	})
-	if historyErr == nil && historyResp != nil {
-		historyEntries = historyResp.GetEntries()
+	historyEntries, historyErr := a.incomeHistory(c, familyID)
+	if historyErr != nil {
+		a.calculationFailed(c, historyErr)
+		return
 	}
 	incomeTrendLabels, incomeTrendGross := buildIncomeTrendSeries(historyEntries, incomeResp.GetCurrentGrossIncomeCents(), time.Now())
 	visibleHousing := visibleHousingOptions(housingResp.GetHousingOptions())
@@ -121,7 +132,11 @@ func (a *App) dashboard(c *gin.Context) {
 	housingCharts := make([]dashboardHousingChartRow, 0, len(visibleHousing))
 	timelineSeries := make([]dashboardTimelineSeries, 0, len(visibleHousing))
 	for i, option := range visibleHousing {
-		optionTakeHome := a.projectedHousingTakeHomeCents(c, peopleResp.GetPeople(), option, baseTakeHome)
+		optionTakeHome, projectionErr := a.projectedHousingTakeHomeCents(c, peopleResp.GetPeople(), option, baseTakeHome)
+		if projectionErr != nil {
+			a.calculationFailed(c, projectionErr)
+			return
+		}
 		if optionTakeHome > baseTakeHome {
 			usesProjected = true
 		}
@@ -132,8 +147,9 @@ func (a *App) dashboard(c *gin.Context) {
 			TakeHomeCents:        optionTakeHome,
 			MonthlyExpensesCents: incomeResp.GetMonthlyExpensesCents(),
 		})
-		if affErr != nil {
-			continue
+		if affErr != nil || aff == nil {
+			a.calculationFailed(c, affErr)
+			return
 		}
 		housingCharts = append(housingCharts, dashboardHousingChartRow{
 			Name:                     option.GetName(),
@@ -415,4 +431,28 @@ func timelineTransitionYears(expectedKeyCollectionDate string, fallbackNowYear i
 	}
 
 	return assessmentYear, postKeyYear
+}
+
+func (a *App) incomeHistory(c *gin.Context, familyID string) ([]*ourneztv1.IncomeHistoryEntry, error) {
+	var historyEntries []*ourneztv1.IncomeHistoryEntry
+	historyReq := &ourneztv1.ListIncomeHistoryByFamilyRequest{ViewerUserId: userFromContext(c).ID, FamilyId: familyID, PageSize: 100}
+	for {
+		historyResp, historyErr := a.clients.Person.ListIncomeHistoryByFamily(a.grpcContext(c), historyReq)
+		if historyErr != nil {
+			return nil, historyErr
+		}
+		if historyResp == nil {
+			return nil, errors.New("missing income history")
+		}
+		historyEntries = append(historyEntries, historyResp.GetEntries()...)
+		if historyResp.NextPageToken == "" {
+			break
+		}
+		// Stop malformed or over-quota streams instead of returning a partial trend.
+		if len(historyEntries) >= 5000 || len(historyResp.Entries) == 0 || historyResp.NextPageToken == historyReq.PageToken {
+			return nil, errors.New("invalid income history page")
+		}
+		historyReq.PageToken = historyResp.NextPageToken
+	}
+	return historyEntries, nil
 }

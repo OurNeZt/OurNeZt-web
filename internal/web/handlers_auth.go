@@ -46,7 +46,7 @@ func (a *App) home(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/dashboard")
 		return
 	}
-	c.Redirect(http.StatusFound, "/login")
+	a.render(c, "welcome", "Plan your next home", nil)
 }
 
 func (a *App) showLogin(c *gin.Context) {
@@ -429,7 +429,7 @@ func (a *App) changePasswordFromPost(c *gin.Context) error {
 }
 
 func matchesCurrentUserProfile(user *CurrentUser, person *ourneztv1.PersonProfile) bool {
-	if user == nil || person == nil {
+	if user == nil || user.Role == "guest" || person == nil {
 		return false
 	}
 	if strings.TrimSpace(person.GetLinkedUserId()) != "" && strings.EqualFold(strings.TrimSpace(person.GetLinkedUserId()), strings.TrimSpace(user.ID)) {

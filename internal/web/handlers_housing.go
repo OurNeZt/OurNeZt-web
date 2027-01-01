@@ -2,7 +2,7 @@ package web
 
 import (
 	"math"
-	"net/http"
+
 	"strconv"
 	"strings"
 	"time"
@@ -103,31 +103,30 @@ const (
 
 func (a *App) housing(c *gin.Context) {
 	user := userFromContext(c)
-	fResp, fErr := a.clients.Family.ListUserFamilies(a.grpcContext(c), &ourneztv1.ListUserFamiliesRequest{
-		UserId: user.ID,
-	})
+	fResp, fErr := a.planningFamilies(c)
 	if fErr != nil {
-		c.Redirect(http.StatusFound, "/dashboard?error="+urlQuerySafe(grpcMessage(fErr)))
+		a.planRedirect(c, "/dashboard?error="+urlQuerySafe(grpcMessage(fErr)))
 		return
 	}
 	families := fResp.GetFamilies()
 
-	familyID := strings.TrimSpace(c.Query("family_id"))
+	familyID := planningFamilyID(c)
 	if familyID == "" {
 		if len(families) == 0 {
 			a.render(c, "housing", "Housing", housingData{Families: families})
 			return
 		}
-		c.Redirect(http.StatusFound, "/housing?family_id="+families[0].GetId())
+		a.planRedirect(c, "/housing?family_id="+families[0].GetId())
 		return
 	}
 
 	resp, err := a.clients.Housing.ListHousingOptions(a.grpcContext(c), &ourneztv1.ListHousingOptionsRequest{
+		PageSize:     100,
 		ViewerUserId: user.ID,
 		FamilyId:     familyID,
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/dashboard?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/dashboard?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 	groups := a.listHousingGroups(c, familyID)
@@ -144,7 +143,7 @@ func (a *App) housing(c *gin.Context) {
 }
 
 func (a *App) newHousing(c *gin.Context) {
-	familyID := strings.TrimSpace(c.Query("family_id"))
+	familyID := planningFamilyID(c)
 	people := a.listFamilyPeople(c, familyID)
 	grantAmountEstimates := a.housingGrantAmountEstimates(c, familyID)
 	housingGroups := a.listHousingGroups(c, familyID)
@@ -167,7 +166,7 @@ func (a *App) createHousing(c *gin.Context) {
 	option.Id = ""
 	option.FamilyId = strings.TrimSpace(c.PostForm("family_id"))
 	if validationErr := validateHousingOptionInput(option, assessmentMode); validationErr != "" {
-		c.Redirect(http.StatusFound, "/housing/new?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
+		a.planRedirect(c, "/housing/new?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
 		return
 	}
 	normalizeHousingOption(option, assessmentMode)
@@ -175,16 +174,16 @@ func (a *App) createHousing(c *gin.Context) {
 
 	_, err := a.clients.Housing.CreateHousingOption(a.grpcContext(c), option)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing/new?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing/new?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 
-	c.Redirect(http.StatusFound, "/housing?family_id="+option.GetFamilyId()+"&flash=Housing+option+created")
+	a.planRedirect(c, "/housing?family_id="+option.GetFamilyId()+"&flash=Housing+option+created")
 }
 
 func (a *App) housingDetail(c *gin.Context) {
 	user := userFromContext(c)
-	familyID := c.Query("family_id")
+	familyID := planningFamilyID(c)
 	option, err := a.clients.Housing.GetHousingOption(a.grpcContext(c), &ourneztv1.GetHousingOptionRequest{
 		ViewerUserId: user.ID,
 		HousingId:    c.Param("id"),
@@ -202,7 +201,7 @@ func (a *App) housingDetail(c *gin.Context) {
 		if _, hasDraft := c.Get("housing_answer_draft"); hasDraft && a.renderCoreFailure(c, grpcCode(err)) {
 			return
 		}
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 
@@ -224,14 +223,18 @@ func (a *App) housingDetail(c *gin.Context) {
 			}
 		}
 	}
-	aff := &ourneztv1.HousingAffordability{}
+	var aff *ourneztv1.HousingAffordability
 	inputs := housingEstimateInputs{}
 	if familyID != "" {
 		peopleResp, peopleErr := a.clients.Person.ListPersonProfilesByFamily(a.grpcContext(c), &ourneztv1.ListPersonProfilesByFamilyRequest{ViewerUserId: user.ID, FamilyId: familyID})
 		if peopleErr == nil {
 			summary, sumErr := a.clients.Income.CalculateHouseholdIncomeSummary(a.grpcContext(c), &ourneztv1.CalculateHouseholdIncomeSummaryRequest{People: peopleResp.GetPeople()})
 			if sumErr == nil && summary != nil {
-				planningTakeHome := a.projectedHousingTakeHomeCents(c, peopleResp.GetPeople(), option, summary.GetTakeHomeIncomeCents())
+				planningTakeHome, projectionErr := a.projectedHousingTakeHomeCents(c, peopleResp.GetPeople(), option, summary.GetTakeHomeIncomeCents())
+				if projectionErr != nil {
+					a.calculationFailed(c, projectionErr)
+					return
+				}
 				inputs = housingEstimateInputs{
 					GrossIncomeUsedCents:     a.projectedHousingGrossIncomeCents(peopleResp.GetPeople(), option, summary.GetCurrentGrossIncomeCents()),
 					TakeHomeUsedCents:        planningTakeHome,
@@ -291,13 +294,13 @@ func (a *App) housingDetail(c *gin.Context) {
 
 func (a *App) editHousing(c *gin.Context) {
 	user := userFromContext(c)
-	familyID := c.Query("family_id")
+	familyID := planningFamilyID(c)
 	resp, err := a.clients.Housing.GetHousingOption(a.grpcContext(c), &ourneztv1.GetHousingOptionRequest{
 		ViewerUserId: user.ID,
 		HousingId:    c.Param("id"),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 	people := a.listFamilyPeople(c, familyID)
@@ -328,7 +331,7 @@ func (a *App) updateHousing(c *gin.Context) {
 	option.Id = c.Param("id")
 	option.FamilyId = strings.TrimSpace(c.PostForm("family_id"))
 	if validationErr := validateHousingOptionInput(option, assessmentMode); validationErr != "" {
-		c.Redirect(http.StatusFound, "/housing/"+option.GetId()+"/edit?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
+		a.planRedirect(c, "/housing/"+option.GetId()+"/edit?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
 		return
 	}
 	normalizeHousingOption(option, assessmentMode)
@@ -336,18 +339,18 @@ func (a *App) updateHousing(c *gin.Context) {
 
 	_, err := a.clients.Housing.UpdateHousingOption(a.grpcContext(c), option)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing/"+option.GetId()+"/edit?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing/"+option.GetId()+"/edit?family_id="+option.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 
-	c.Redirect(http.StatusFound, "/housing?family_id="+option.GetFamilyId()+"&flash=Housing+option+updated")
+	a.planRedirect(c, "/housing?family_id="+option.GetFamilyId()+"&flash=Housing+option+updated")
 }
 
 func (a *App) createHousingGroup(c *gin.Context) {
 	familyID := strings.TrimSpace(c.PostForm("family_id"))
 	name := strings.TrimSpace(c.PostForm("name"))
 	if familyID == "" || name == "" {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe("group name is required"))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe("group name is required"))
 		return
 	}
 
@@ -356,17 +359,17 @@ func (a *App) createHousingGroup(c *gin.Context) {
 		Name:     name,
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+group+created")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+group+created")
 }
 
 func (a *App) updateHousingGroup(c *gin.Context) {
 	familyID := strings.TrimSpace(c.PostForm("family_id"))
 	name := strings.TrimSpace(c.PostForm("name"))
 	if name == "" {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe("group name is required"))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe("group name is required"))
 		return
 	}
 
@@ -376,10 +379,10 @@ func (a *App) updateHousingGroup(c *gin.Context) {
 		Name:     name,
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+group+updated")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+group+updated")
 }
 
 func (a *App) deleteHousingGroup(c *gin.Context) {
@@ -390,10 +393,10 @@ func (a *App) deleteHousingGroup(c *gin.Context) {
 		HousingGroupId: c.Param("id"),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+group+deleted")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+group+deleted")
 }
 
 func (a *App) assignHousingGroup(c *gin.Context) {
@@ -405,10 +408,10 @@ func (a *App) assignHousingGroup(c *gin.Context) {
 		HousingGroupId: strings.TrimSpace(c.PostForm("housing_group_id")),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+group+updated")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+group+updated")
 }
 
 func (a *App) updateHousingVisibility(c *gin.Context) {
@@ -420,10 +423,10 @@ func (a *App) updateHousingVisibility(c *gin.Context) {
 		VisibleOnDashboard: parseBoolFormValues(c.PostFormArray("visible_on_dashboard")),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+visibility+updated")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+visibility+updated")
 }
 
 func (a *App) updateHousingGroupVisibility(c *gin.Context) {
@@ -435,10 +438,10 @@ func (a *App) updateHousingGroupVisibility(c *gin.Context) {
 		VisibleOnDashboard: parseBoolFormValues(c.PostFormArray("visible_on_dashboard")),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+group+visibility+updated")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+group+visibility+updated")
 }
 
 func (a *App) deleteHousing(c *gin.Context) {
@@ -449,52 +452,60 @@ func (a *App) deleteHousing(c *gin.Context) {
 		HousingId:   c.Param("id"),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&flash=Housing+option+deleted")
+	a.planRedirect(c, "/housing?family_id="+familyID+"&flash=Housing+option+deleted")
 }
 
 func (a *App) compareHousing(c *gin.Context) {
 	user := userFromContext(c)
-	fResp, fErr := a.clients.Family.ListUserFamilies(a.grpcContext(c), &ourneztv1.ListUserFamiliesRequest{
-		UserId: user.ID,
-	})
+	fResp, fErr := a.planningFamilies(c)
 	if fErr != nil {
-		c.Redirect(http.StatusFound, "/dashboard?error="+urlQuerySafe(grpcMessage(fErr)))
+		a.planRedirect(c, "/dashboard?error="+urlQuerySafe(grpcMessage(fErr)))
 		return
 	}
 	families := fResp.GetFamilies()
 
-	familyID := strings.TrimSpace(c.Query("family_id"))
+	familyID := planningFamilyID(c)
 	if familyID == "" {
 		if len(families) == 0 {
 			a.render(c, "housing_compare", "Housing Compare", housingCompareData{Families: families})
 			return
 		}
-		c.Redirect(http.StatusFound, "/housing/compare?family_id="+families[0].GetId())
+		a.planRedirect(c, "/housing/compare?family_id="+families[0].GetId())
 		return
 	}
 
 	hResp, err := a.clients.Housing.ListHousingOptions(a.grpcContext(c), &ourneztv1.ListHousingOptionsRequest{
+		PageSize:     100,
 		ViewerUserId: user.ID,
 		FamilyId:     familyID,
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	pResp, _ := a.clients.Person.ListPersonProfilesByFamily(a.grpcContext(c), &ourneztv1.ListPersonProfilesByFamilyRequest{ViewerUserId: user.ID, FamilyId: familyID})
-	summary, _ := a.clients.Income.CalculateHouseholdIncomeSummary(a.grpcContext(c), &ourneztv1.CalculateHouseholdIncomeSummaryRequest{People: pResp.GetPeople()})
-	if summary == nil {
-		summary = &ourneztv1.HouseholdIncomeSummary{}
+	pResp, peopleErr := a.clients.Person.ListPersonProfilesByFamily(a.grpcContext(c), &ourneztv1.ListPersonProfilesByFamilyRequest{ViewerUserId: user.ID, FamilyId: familyID})
+	if peopleErr != nil || pResp == nil {
+		a.calculationFailed(c, peopleErr)
+		return
+	}
+	summary, sumErr := a.clients.Income.CalculateHouseholdIncomeSummary(a.grpcContext(c), &ourneztv1.CalculateHouseholdIncomeSummaryRequest{People: pResp.GetPeople()})
+	if sumErr != nil || summary == nil {
+		a.calculationFailed(c, sumErr)
+		return
 	}
 	visibleHousing := visibleHousingOptions(hResp.GetHousingOptions())
 	_, hiddenCount := housingVisibilityCounts(hResp.GetHousingOptions())
 	rows := make([]housingCompareRow, 0, len(visibleHousing))
 	groupNameByOptionID := housingGroupNameByOptionID(a.listHousingGroups(c, familyID), hResp.GetHousingOptions())
 	for _, option := range visibleHousing {
-		planningTakeHome := a.projectedHousingTakeHomeCents(c, pResp.GetPeople(), option, summary.GetTakeHomeIncomeCents())
+		planningTakeHome, projectionErr := a.projectedHousingTakeHomeCents(c, pResp.GetPeople(), option, summary.GetTakeHomeIncomeCents())
+		if projectionErr != nil {
+			a.calculationFailed(c, projectionErr)
+			return
+		}
 		row, rowErr := a.clients.Housing.CalculateHousingAffordability(a.grpcContext(c), &ourneztv1.CalculateHousingAffordabilityRequest{
 			HousingOption:        option,
 			CashSavingsCents:     totalCash(pResp.GetPeople()),
@@ -502,22 +513,24 @@ func (a *App) compareHousing(c *gin.Context) {
 			TakeHomeCents:        planningTakeHome,
 			MonthlyExpensesCents: summary.GetMonthlyExpensesCents(),
 		})
-		if rowErr == nil {
-			evaluation, evaluationErr := a.clients.Housing.GetHousingEvaluation(a.grpcContext(c), &ourneztv1.GetHousingOptionRequest{HousingId: option.GetId()})
-			evaluationError := ""
-			if evaluationErr != nil {
-				evaluationError = grpcMessage(evaluationErr)
-			}
-			rows = append(rows, housingCompareRow{
-				HousingID:                option.GetId(),
-				Evaluation:               evaluation,
-				EvaluationError:          evaluationError,
-				Name:                     option.GetName(),
-				GroupName:                groupNameByOptionID[strings.TrimSpace(option.GetId())],
-				Affordability:            row,
-				TotalInitialPaymentCents: totalInitialPaymentCents(option, row),
-			})
+		if rowErr != nil || row == nil {
+			a.calculationFailed(c, rowErr)
+			return
 		}
+		evaluation, evaluationErr := a.clients.Housing.GetHousingEvaluation(a.grpcContext(c), &ourneztv1.GetHousingOptionRequest{HousingId: option.GetId()})
+		evaluationError := ""
+		if evaluationErr != nil {
+			evaluationError = grpcMessage(evaluationErr)
+		}
+		rows = append(rows, housingCompareRow{
+			HousingID:                option.GetId(),
+			Evaluation:               evaluation,
+			EvaluationError:          evaluationError,
+			Name:                     option.GetName(),
+			GroupName:                groupNameByOptionID[strings.TrimSpace(option.GetId())],
+			Affordability:            row,
+			TotalInitialPaymentCents: totalInitialPaymentCents(option, row),
+		})
 	}
 
 	a.render(c, "housing_compare", "Housing Compare", housingCompareData{

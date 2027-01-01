@@ -3,7 +3,7 @@ package web
 import (
 	"fmt"
 	"math"
-	"net/http"
+
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -77,7 +77,7 @@ func criterionWeight(c *pb.HousingCriterion) string {
 }
 
 func (a *App) housingChecklist(c *gin.Context) {
-	a.renderHousingChecklist(c, strings.TrimSpace(c.Query("family_id")), nil, "")
+	a.renderHousingChecklist(c, planningFamilyID(c), nil, "")
 }
 func (a *App) renderHousingChecklist(c *gin.Context, familyID string, draft *pb.HousingCriterion, message string) {
 	if draft != nil {
@@ -88,7 +88,7 @@ func (a *App) renderHousingChecklist(c *gin.Context, familyID string, draft *pb.
 		if a.renderCoreFailure(c, grpcCode(err)) {
 			return
 		}
-		c.Redirect(http.StatusFound, "/housing?family_id="+urlQuerySafe(familyID)+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/housing?family_id="+urlQuerySafe(familyID)+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 	if draft == nil {
@@ -145,7 +145,7 @@ func (a *App) saveHousingCriterion(c *gin.Context) {
 		a.renderHousingChecklist(c, criterion.FamilyId, criterion, grpcMessage(err))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing/checklist?family_id="+urlQuerySafe(criterion.FamilyId)+"&flash=Checklist+saved")
+	a.planRedirect(c, "/housing/checklist?family_id="+urlQuerySafe(criterion.FamilyId)+"&flash=Checklist+saved")
 }
 func (a *App) deleteHousingCriterion(c *gin.Context) {
 	familyID := strings.TrimSpace(c.PostForm("family_id"))
@@ -154,7 +154,7 @@ func (a *App) deleteHousingCriterion(c *gin.Context) {
 		a.renderHousingChecklist(c, familyID, nil, grpcMessage(err))
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing/checklist?family_id="+urlQuerySafe(familyID)+"&flash=Criterion+deleted")
+	a.planRedirect(c, "/housing/checklist?family_id="+urlQuerySafe(familyID)+"&flash=Criterion+deleted")
 }
 
 func housingAnswerFromForm(c *gin.Context) (*pb.HousingAnswer, error) {
@@ -192,5 +192,5 @@ func (a *App) saveHousingAnswer(c *gin.Context) {
 		a.housingDetail(c)
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing/"+urlQuerySafe(answer.HousingId)+"?flash=Evaluation+saved#evaluation")
+	a.planRedirect(c, "/housing/"+urlQuerySafe(answer.HousingId)+"?flash=Evaluation+saved#evaluation")
 }

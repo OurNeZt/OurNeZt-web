@@ -1,0 +1,66 @@
+{{ define "welcome" }}
+{{ template "partials/header" . }}
+<section class="oz-login-shell">
+  <div class="oz-login-visual">
+    <h1>Plan your<br><em>next home.</em></h1>
+    <p>See what’s left each month, compare homes and keep viewing notes together.</p>
+    {{ template "home_illustration" . }}
+  </div>
+  <div class="card oz-panel oz-login-card"><div class="card-body">
+    <h2 class="card-title text-2xl">Start with your budget</h2>
+    <p>Use just the numbers you know. You can add people and homes later. No account needed.</p>
+    <a class="btn btn-primary w-full" href="/start">Start planning <span aria-hidden="true">&rarr;</span></a>
+    <form method="post" action="/example">{{ .CSRFField }}
+      <button class="btn btn-outline w-full" type="submit">Try an example</button>
+      <p class="oz-login-help">Explore two fictional homes in your own temporary plan.</p>
+    </form>
+    <p class="text-sm">Guest plans are saved temporarily on our server. Anyone using this browser can open yours. If your cookie is missing or the plan has expired, you?ll need to start again.</p>
+    <a class="link" href="/login">Sign in to an existing account</a>
+  </div></div>
+</section>
+{{ template "partials/footer" . }}
+{{ end }}
+
+{{ define "guest_setup" }}
+{{ template "partials/header" . }}
+<section class="card oz-panel max-w-3xl mx-auto"><div class="card-body">
+  <h1 class="card-title text-2xl">Your monthly budget</h1>
+  <p>All fields are optional. Use SGD. Blank amounts count as zero. We assume age 30 if you skip age, and full-time employment. You can change these later in People.</p>
+  <form method="post" action="/start" autocomplete="off">{{ .CSRFField }}
+    <div class="grid md:grid-cols-2 gap-3">
+      <label class="oz-field"><span>Monthly income before CPF</span><input class="input input-bordered" type="number" name="gross_monthly_income" min="0" max="999999999.99" step="0.01" inputmode="decimal"></label>
+      <label class="oz-field"><span>Monthly living expenses</span><input class="input input-bordered" type="number" name="monthly_expenses" min="0" max="999999999.99" step="0.01" inputmode="decimal"></label>
+      <label class="oz-field"><span>Cash savings</span><input class="input input-bordered" type="number" name="cash_savings" min="0" max="999999999.99" step="0.01" inputmode="decimal"></label>
+      <label class="oz-field"><span>CPF Ordinary Account balance</span><input class="input input-bordered" type="number" name="cpf_oa" min="0" max="999999999.99" step="0.01" inputmode="decimal"></label>
+      <label class="oz-field"><span>Age for CPF estimates</span><input class="input input-bordered" type="number" min="1" max="120" name="age" placeholder="30" inputmode="numeric"></label>
+    </div>
+    <p class="oz-guest-privacy text-sm">Your plan will be stored temporarily on our server. Keep cookies enabled to return in this browser. Clear your plan before leaving a shared device.</p>
+    <button class="btn btn-primary" type="submit">See my budget</button>
+    <a class="btn btn-ghost" href="/">Cancel</a>
+  </form>
+</div></section>
+{{ template "partials/footer" . }}
+{{ end }}
+
+{{ define "guest_clear" }}
+{{ template "partials/header" . }}
+<section class="card oz-panel max-w-xl mx-auto"><div class="card-body">
+  <h1 class="card-title text-2xl">Clear this guest plan?</h1>
+  <p>This permanently deletes all people, income history, savings, homes, groups, checklists, evaluations and notes in this guest plan. All open tabs will lose access. This cannot be undone.</p>
+  <form method="post" action="/guest/clear">{{ .CSRFField }}
+    <button class="btn btn-error" type="submit" name="confirm" value="delete-guest-plan">Delete this guest plan permanently</button>
+    <a class="btn btn-ghost" href="/dashboard">Keep my plan</a>
+  </form>
+</div></section>
+{{ template "partials/footer" . }}
+{{ end }}
+
+{{ define "guest_message" }}
+{{ template "partials/header" . }}
+<section class="card oz-panel max-w-xl mx-auto"><div class="card-body">
+  <h1 class="card-title text-2xl">{{ .Title }}</h1>
+  <p role="alert">{{ .Data }}</p>
+  <a class="btn btn-primary" href="/">Return to OurNeZt</a>
+</div></section>
+{{ template "partials/footer" . }}
+{{ end }}

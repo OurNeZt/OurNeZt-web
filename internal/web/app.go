@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"path/filepath"
 	"sort"
@@ -28,6 +29,7 @@ type CurrentUser struct {
 }
 
 type ViewData struct {
+	Guest             *guestView
 	CSPNonce          string
 	CSRFField         template.HTML
 	Title             string
@@ -57,7 +59,10 @@ func NewRouter(cfg config.Config, clients *core.Clients) (*gin.Engine, error) {
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("configure trusted proxies: %w", err)
 	}
-	r.Use(gin.Logger(), gin.Recovery())
+	// Avoid logging request URLs or dumping cookies during panic recovery.
+	r.Use(gin.LoggerWithFormatter(func(p gin.LogFormatterParams) string {
+		return fmt.Sprintf("%s %d %s\n", p.Method, p.StatusCode, p.Latency)
+	}), gin.RecoveryWithWriter(io.Discard))
 	r.Use(securityHeaders())
 	r.Use(app.authTrafficLimit())
 	r.Use(app.requestBodyLimit())
@@ -72,7 +77,18 @@ func NewRouter(cfg config.Config, clients *core.Clients) (*gin.Engine, error) {
 	r.SetHTMLTemplate(tpl)
 	r.Static("/static", "./static")
 
-	r.GET("/", app.home)
+	public := r.Group("/", app.guestAccess(false))
+	public.GET("/", app.home)
+	public.GET("/start", app.startGuest)
+	public.POST("/start", app.createGuest)
+	public.POST("/example", app.createGuest)
+	plan := r.Group("/", app.guestAccess(true), app.requireAuth())
+	plan.GET("/faq", app.faq)
+	plan.Use(app.requirePasswordChanged())
+	plan.GET("/dashboard", app.dashboard)
+	solo := plan.Group("/", app.requireStandardUser())
+	solo.GET("/guest/clear", app.clearGuest)
+	solo.POST("/guest/clear", app.clearGuest)
 	r.GET("/login", app.showLogin)
 	r.GET("/bootstrap-admin-help", app.bootstrapAdminHelp)
 	r.POST("/login", app.authAccountLimit(), app.login)
@@ -80,13 +96,11 @@ func NewRouter(cfg config.Config, clients *core.Clients) (*gin.Engine, error) {
 
 	authed := r.Group("/")
 	authed.Use(app.requireAuth())
-	authed.GET("/faq", app.faq)
 	authed.GET("/change-password", app.showChangePassword)
 	authed.POST("/change-password", app.authAccountLimit(), app.changePassword)
 
 	protected := authed.Group("/")
 	protected.Use(app.requirePasswordChanged())
-	protected.GET("/dashboard", app.dashboard)
 
 	admin := protected.Group("/admin")
 	admin.Use(app.requireAdmin())
@@ -103,12 +117,12 @@ func NewRouter(cfg config.Config, clients *core.Clients) (*gin.Engine, error) {
 	member.GET("/families/:id", app.familyDetail)
 	member.POST("/families/join", app.joinFamily)
 	member.POST("/families/:id/invite-code/regenerate", app.regenerateFamilyCode)
-	member.GET("/people", app.people)
-	member.GET("/people/new", app.newPerson)
-	member.POST("/people", app.createPerson)
-	member.GET("/people/:id/edit", app.editPerson)
-	member.POST("/people/:id", app.updatePerson)
-	member.POST("/people/:id/delete", app.deletePerson)
+	solo.GET("/people", app.people)
+	solo.GET("/people/new", app.newPerson)
+	solo.POST("/people", app.createPerson)
+	solo.GET("/people/:id/edit", app.editPerson)
+	solo.POST("/people/:id", app.updatePerson)
+	solo.POST("/people/:id/delete", app.deletePerson)
 	member.GET("/profile", app.profile)
 	member.POST("/profile/account", app.profileUpdateAccount)
 	member.POST("/profile/password", app.authAccountLimit(), app.profileChangePassword)
@@ -116,26 +130,26 @@ func NewRouter(cfg config.Config, clients *core.Clients) (*gin.Engine, error) {
 	member.POST("/profile/person/:id", app.profileUpdateSelfPerson)
 	member.GET("/profile/person/new", app.profileNewSelfPerson)
 	member.POST("/profile/person", app.profileCreateSelfPerson)
-	member.GET("/housing", app.housing)
-	member.GET("/housing/new", app.newHousing)
-	member.GET("/housing/checklist", app.housingChecklist)
-	member.POST("/housing/checklist", app.saveHousingCriterion)
-	member.POST("/housing/checklist/:criterion_id", app.saveHousingCriterion)
-	member.POST("/housing/checklist/:criterion_id/delete", app.deleteHousingCriterion)
-	member.POST("/housing/:id/evaluation/:criterion_id", app.saveHousingAnswer)
-	member.POST("/housing", app.createHousing)
-	member.POST("/housing/groups", app.createHousingGroup)
-	member.POST("/housing/groups/:id", app.updateHousingGroup)
-	member.POST("/housing/groups/:id/delete", app.deleteHousingGroup)
-	member.POST("/housing/groups/:id/visibility", app.updateHousingGroupVisibility)
-	member.GET("/housing/:id", app.housingDetail)
-	member.GET("/housing/:id/edit", app.editHousing)
-	member.POST("/housing/:id", app.updateHousing)
-	member.POST("/housing/:id/notes", app.saveHousingNotes)
-	member.POST("/housing/:id/group", app.assignHousingGroup)
-	member.POST("/housing/:id/visibility", app.updateHousingVisibility)
-	member.POST("/housing/:id/delete", app.deleteHousing)
-	member.GET("/housing/compare", app.compareHousing)
+	solo.GET("/housing", app.housing)
+	solo.GET("/housing/new", app.newHousing)
+	solo.GET("/housing/checklist", app.housingChecklist)
+	solo.POST("/housing/checklist", app.saveHousingCriterion)
+	solo.POST("/housing/checklist/:criterion_id", app.saveHousingCriterion)
+	solo.POST("/housing/checklist/:criterion_id/delete", app.deleteHousingCriterion)
+	solo.POST("/housing/:id/evaluation/:criterion_id", app.saveHousingAnswer)
+	solo.POST("/housing", app.createHousing)
+	solo.POST("/housing/groups", app.createHousingGroup)
+	solo.POST("/housing/groups/:id", app.updateHousingGroup)
+	solo.POST("/housing/groups/:id/delete", app.deleteHousingGroup)
+	solo.POST("/housing/groups/:id/visibility", app.updateHousingGroupVisibility)
+	solo.GET("/housing/:id", app.housingDetail)
+	solo.GET("/housing/:id/edit", app.editHousing)
+	solo.POST("/housing/:id", app.updateHousing)
+	solo.POST("/housing/:id/notes", app.saveHousingNotes)
+	solo.POST("/housing/:id/group", app.assignHousingGroup)
+	solo.POST("/housing/:id/visibility", app.updateHousingVisibility)
+	solo.POST("/housing/:id/delete", app.deleteHousing)
+	solo.GET("/housing/compare", app.compareHousing)
 	member.GET("/settings", app.settings)
 
 	return r, nil

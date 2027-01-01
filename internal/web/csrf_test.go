@@ -47,7 +47,7 @@ func addCSRF(router http.Handler, req *http.Request) {
 func TestCSRFRejectsUnsafeSubmissionsAcrossAllPostRoutes(t *testing.T) {
 	t.Chdir(filepath.Join("..", ".."))
 	client := sessionClient(t, false, "user")
-	router, err := NewRouter(config.Config{SessionCookieName: "session", CookieSecure: true, RequestTimeout: time.Second, AuthLimits: authlimit.Config{IPLimit: 1000}}, &core.Clients{Auth: client})
+	router, err := NewRouter(config.Config{SessionCookieName: "session", CookieSecure: true, RequestTimeout: time.Second, AuthLimits: authlimit.Config{IPLimit: 1000}}, &core.Clients{Auth: client, Guest: &guestStub{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,6 +123,12 @@ func TestCSRFRejectsUnsafeSubmissionsAcrossAllPostRoutes(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			router.ServeHTTP(w, req)
+			if route.Path == "/start" || route.Path == "/example" {
+				if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/dashboard?started=1" {
+					t.Fatalf("valid guest submission rejected: %d", w.Code)
+				}
+				return
+			}
 			// With no session/credentials, valid submissions follow the usual
 			// login redirect rather than being rejected by CSRF protection.
 			if w.Code != http.StatusFound || !strings.HasPrefix(w.Header().Get("Location"), "/login?") {

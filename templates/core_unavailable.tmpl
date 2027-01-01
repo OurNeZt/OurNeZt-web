@@ -8,7 +8,7 @@
       <p>We could not confirm your logout. Please retry to securely end this session.</p>
       <form method="post" action="/logout">{{ $csrf }}<button class="btn btn-primary" type="submit">Retry logout</button></form>
     {{ else }}
-      <p>Please try again shortly.</p>
+      <p>We could not confirm the result. Check your plan before retrying a change.</p>
     {{ end }}
     {{ if .Data.Notes }}
       <p>Your unsaved notes are preserved below so you can copy them or try saving again.</p>

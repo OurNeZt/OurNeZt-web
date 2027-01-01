@@ -1,7 +1,6 @@
 package web
 
 import (
-	"net/http"
 	"strings"
 
 	ourneztv1 "github.com/OurNeZt/ournezt-web/internal/gen/proto/ournezt/v1"
@@ -30,22 +29,20 @@ type personFormData struct {
 
 func (a *App) people(c *gin.Context) {
 	user := userFromContext(c)
-	fResp, fErr := a.clients.Family.ListUserFamilies(a.grpcContext(c), &ourneztv1.ListUserFamiliesRequest{
-		UserId: user.ID,
-	})
+	fResp, fErr := a.planningFamilies(c)
 	if fErr != nil {
-		c.Redirect(http.StatusFound, "/dashboard?error="+urlQuerySafe(grpcMessage(fErr)))
+		a.planRedirect(c, "/dashboard?error="+urlQuerySafe(grpcMessage(fErr)))
 		return
 	}
 	families := fResp.GetFamilies()
 
-	familyID := strings.TrimSpace(c.Query("family_id"))
+	familyID := planningFamilyID(c)
 	if familyID == "" {
 		if len(families) == 0 {
 			a.render(c, "people", "Household Profiles", peopleData{Families: families})
 			return
 		}
-		c.Redirect(http.StatusFound, "/people?family_id="+families[0].GetId())
+		a.planRedirect(c, "/people?family_id="+families[0].GetId())
 		return
 	}
 
@@ -54,7 +51,7 @@ func (a *App) people(c *gin.Context) {
 		FamilyId:     familyID,
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/dashboard?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/dashboard?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 
@@ -75,10 +72,10 @@ func (a *App) people(c *gin.Context) {
 
 func (a *App) newPerson(c *gin.Context) {
 	a.render(c, "person_form", "Add Occupant", personFormData{
-		FamilyID:       c.Query("family_id"),
+		FamilyID:       planningFamilyID(c),
 		Person:         &ourneztv1.PersonProfile{},
 		ManagedByOwner: true,
-		ReturnTo:       "/people?family_id=" + strings.TrimSpace(c.Query("family_id")),
+		ReturnTo:       peopleReturnPath(c),
 		FormAction:     "/people",
 	})
 }
@@ -88,31 +85,31 @@ func (a *App) createPerson(c *gin.Context) {
 	person.Id = ""
 	person.FamilyId = strings.TrimSpace(c.PostForm("family_id"))
 	if validationErr := validatePersonProfileInput(person); validationErr != "" {
-		c.Redirect(http.StatusFound, "/people/new?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
+		a.planRedirect(c, "/people/new?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
 		return
 	}
 
 	_, err := a.clients.Person.CreatePersonProfile(a.grpcContext(c), person)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/people/new?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/people/new?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/people?family_id="+person.GetFamilyId()+"&flash=Person+created")
+	a.planRedirect(c, "/people?family_id="+person.GetFamilyId()+"&flash=Person+created")
 }
 
 func (a *App) editPerson(c *gin.Context) {
 	user := userFromContext(c)
-	familyID := c.Query("family_id")
+	familyID := planningFamilyID(c)
 	resp, err := a.clients.Person.GetPersonProfile(a.grpcContext(c), &ourneztv1.GetPersonProfileRequest{
 		ViewerUserId: user.ID,
 		PersonId:     c.Param("id"),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/people?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/people?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
 	if matchesCurrentUserProfile(user, resp) {
-		c.Redirect(http.StatusFound, "/profile?error=Edit+your+own+profile+from+My+Profile")
+		a.planRedirect(c, "/profile?error=Edit+your+own+profile+from+My+Profile")
 		return
 	}
 	a.render(c, "person_form", "Edit Occupant", personFormData{
@@ -120,7 +117,7 @@ func (a *App) editPerson(c *gin.Context) {
 		Person:         resp,
 		IsEdit:         true,
 		ManagedByOwner: true,
-		ReturnTo:       "/people?family_id=" + familyID,
+		ReturnTo:       peopleReturnPath(c),
 		FormAction:     "/people/" + resp.GetId(),
 	})
 }
@@ -131,7 +128,7 @@ func (a *App) updatePerson(c *gin.Context) {
 	person.Id = c.Param("id")
 	person.FamilyId = strings.TrimSpace(c.PostForm("family_id"))
 	if validationErr := validatePersonProfileInput(person); validationErr != "" {
-		c.Redirect(http.StatusFound, "/people/"+person.GetId()+"/edit?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
+		a.planRedirect(c, "/people/"+person.GetId()+"/edit?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(validationErr))
 		return
 	}
 
@@ -139,17 +136,21 @@ func (a *App) updatePerson(c *gin.Context) {
 		ViewerUserId: user.ID,
 		PersonId:     person.GetId(),
 	})
-	if currentErr == nil && matchesCurrentUserProfile(user, current) {
-		c.Redirect(http.StatusFound, "/profile?error=Edit+your+own+profile+from+My+Profile")
+	if currentErr != nil {
+		a.planRedirect(c, "/people?family_id="+person.GetFamilyId()+"&error=Profile+unavailable")
+		return
+	}
+	if matchesCurrentUserProfile(user, current) {
+		a.planRedirect(c, "/profile?error=Edit+your+own+profile+from+My+Profile")
 		return
 	}
 
 	_, err := a.clients.Person.UpdatePersonProfile(a.grpcContext(c), person)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/people/"+person.GetId()+"/edit?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/people/"+person.GetId()+"/edit?family_id="+person.GetFamilyId()+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/people?family_id="+person.GetFamilyId()+"&flash=Person+updated")
+	a.planRedirect(c, "/people?family_id="+person.GetFamilyId()+"&flash=Person+updated")
 }
 
 func (a *App) deletePerson(c *gin.Context) {
@@ -159,8 +160,12 @@ func (a *App) deletePerson(c *gin.Context) {
 		ViewerUserId: user.ID,
 		PersonId:     c.Param("id"),
 	})
-	if currentErr == nil && matchesCurrentUserProfile(user, current) {
-		c.Redirect(http.StatusFound, "/profile?error=Delete+your+own+profile+from+My+Profile+if+needed")
+	if currentErr != nil {
+		a.planRedirect(c, "/people?family_id="+familyID+"&error=Profile+unavailable")
+		return
+	}
+	if matchesCurrentUserProfile(user, current) {
+		a.planRedirect(c, "/profile?error=Delete+your+own+profile+from+My+Profile+if+needed")
 		return
 	}
 	_, err := a.clients.Person.DeletePersonProfile(a.grpcContext(c), &ourneztv1.DeletePersonProfileRequest{
@@ -168,10 +173,10 @@ func (a *App) deletePerson(c *gin.Context) {
 		PersonId:    c.Param("id"),
 	})
 	if err != nil {
-		c.Redirect(http.StatusFound, "/people?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
+		a.planRedirect(c, "/people?family_id="+familyID+"&error="+urlQuerySafe(grpcMessage(err)))
 		return
 	}
-	c.Redirect(http.StatusFound, "/people?family_id="+familyID+"&flash=Person+deleted")
+	a.planRedirect(c, "/people?family_id="+familyID+"&flash=Person+deleted")
 }
 
 func personFromForm(c *gin.Context) *ourneztv1.PersonProfile {
@@ -235,4 +240,11 @@ func validatePersonProfileInput(person *ourneztv1.PersonProfile) string {
 	}
 
 	return ""
+}
+
+func peopleReturnPath(c *gin.Context) string {
+	if guestFrom(c) != nil {
+		return "/people"
+	}
+	return "/people?family_id=" + urlQuerySafe(planningFamilyID(c))
 }

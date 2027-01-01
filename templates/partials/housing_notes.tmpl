@@ -4,7 +4,7 @@
 <section id="housing-notes" class="card bg-base-100 shadow mt-6">
   <div class="card-body gap-3">
     <h2 class="card-title">Housing Notes</h2>
-    <p id="housing-notes-help" class="text-sm opacity-75">A shared notepad for your family: viewing feedback, agent details, renovation concerns, or follow-up actions. Notes do not affect checklist ratings or affordability calculations.</p>
+    <p id="housing-notes-help" class="text-sm opacity-75">Keep viewing feedback, agent details, renovation concerns or next steps here. Notes do not affect checklist ratings or affordability calculations.</p>
     {{ if .NotesError }}<div id="housing-notes-error" class="alert alert-error" role="alert">{{ .NotesError }}</div>{{ end }}
     <form method="post" action="/housing/{{ .Housing.Id }}/notes" class="grid gap-3">{{ $csrf }}
       <label class="oz-field" for="housing-notes-text"><span>Notes for this housing option</span></label>

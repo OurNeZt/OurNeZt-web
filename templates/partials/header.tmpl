@@ -17,7 +17,7 @@
     <a href="/admin/users" {{ if eq .CurrentPath "/admin/users" }}aria-current="page"{{ end }}>{{ template "partials/nav_icon" "households" }}<span>Manage users</span></a>
   {{ else }}
     <a href="/dashboard" {{ if eq .CurrentPath "/dashboard" }}aria-current="page"{{ end }}>{{ template "partials/nav_icon" "overview" }}<span>Overview</span></a>
-    <a href="/families" {{ if navActive .CurrentPath "/families" }}aria-current="page"{{ end }}>{{ template "partials/nav_icon" "households" }}<span>Households</span></a>
+{{ if not .Guest }}    <a href="/families" {{ if navActive .CurrentPath "/families" }}aria-current="page"{{ end }}>{{ template "partials/nav_icon" "households" }}<span>Households</span></a>{{ end }}
     <a href="/people" {{ if navActive .CurrentPath "/people" }}aria-current="page"{{ end }}>{{ template "partials/nav_icon" "people" }}<span>People</span></a>
     <a href="/housing" {{ if navActive .CurrentPath "/housing" }}aria-current="page"{{ end }}>{{ template "partials/nav_icon" "homes" }}<span>Homes</span></a>
   {{ end }}
@@ -35,7 +35,7 @@
   <link rel="apple-touch-icon" href="/static/img/ournezt-logo.png?v=c31b2464">
   <link href="/static/vendor/ui.css" rel="stylesheet" type="text/css" />
   <link href="/static/css/app.css?v=20260924-criterion-actions" rel="stylesheet" type="text/css" />
-  <link href="/static/css/wabi-sabi.css?v=20261230-heading-icons" rel="stylesheet" type="text/css" />
+  <link href="/static/css/wabi-sabi.css?v=guest-planning-1" rel="stylesheet" type="text/css" />
 </head>
 <body class="min-h-screen">
   <a class="oz-skip-link" href="#main-content">Skip to content</a>
@@ -48,13 +48,13 @@
       {{ if .User }}
       <nav class="oz-desktop-nav" aria-label="Main navigation">{{ template "partials/nav_links" . }}</nav>
       <div class="oz-account-actions">
-        {{ if and (ne .User.Role "admin") (not .User.MustChangePassword) }}
+        {{ if and (not .Guest) (ne .User.Role "admin") (not .User.MustChangePassword) }}
         <a class="oz-account-link" href="/profile" aria-label="My account" title="My account" {{ if navActive .CurrentPath "/profile" }}aria-current="page"{{ end }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg>
           <span>My account</span>
         </a>
         {{ end }}
-        <form method="post" action="/logout" class="oz-desktop-logout">{{ $csrf }}<button class="btn btn-ghost btn-sm" type="submit"><svg class="oz-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M9 12h12m-4-4 4 4-4 4"/></svg><span>Sign out</span></button></form>
+{{ if .Guest }}<a class="btn btn-ghost btn-sm" href="/login">Sign in</a>{{ else }}        <form method="post" action="/logout" class="oz-desktop-logout">{{ $csrf }}<button class="btn btn-ghost btn-sm" type="submit"><svg class="oz-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M9 12h12m-4-4 4 4-4 4"/></svg><span>Sign out</span></button></form>{{ end }}
         <details class="oz-mobile-menu">
           <summary class="btn btn-ghost btn-sm" aria-label="Navigation menu">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
@@ -62,8 +62,8 @@
           </summary>
           <nav class="oz-mobile-menu-panel" aria-label="Mobile navigation">
             {{ template "partials/nav_links" . }}
-            {{ if and (ne .User.Role "admin") (not .User.MustChangePassword) }}<a href="/profile">My account</a>{{ end }}
-            <form method="post" action="/logout">{{ $csrf }}<button type="submit">Sign out</button></form>
+            {{ if and (not .Guest) (ne .User.Role "admin") (not .User.MustChangePassword) }}<a href="/profile">My account</a>{{ end }}
+{{ if .Guest }}<a class="btn btn-ghost btn-sm" href="/login">Sign in</a>{{ else }}            <form method="post" action="/logout">{{ $csrf }}<button type="submit">Sign out</button></form>{{ end }}
           </nav>
         </details>
       </div>
@@ -100,6 +100,16 @@
   </section>
   {{ end }}
   <main id="main-content" class="max-w-6xl mx-auto p-4 md:p-6 oz-main" tabindex="-1">
+    {{ with .Guest }}
+    <aside class="oz-guest" aria-label="Guest plan">
+      <div><strong>{{ if .Plan.Example }}Fictional example &middot; Clear before starting your own plan{{ else }}Guest plan{{ end }}</strong>
+        <p>On our server. Access expires {{ .Expires }} if inactive. <a class="link" href="/guest/clear">Clear this guest plan</a></p>
+      </div>
+      <details><summary>Storage and privacy</summary>
+        <p>Opening the plan renews access for {{ .Idle }}, up to {{ .Maximum }}. Expired data is queued for deletion. Anyone using this browser can access this plan. Clearing cookies removes access. The server keeps the plan until cleanup. Signing in opens a separate account and leaves this plan in this browser.</p>
+      </details>
+    </aside>
+    {{ end }}
     {{ if .Error }}<div class="alert alert-error mb-4">{{ .Error }}</div>{{ end }}
     {{ if .Flash }}<div class="alert alert-success mb-4">{{ .Flash }}</div>{{ end }}
 {{ end }}

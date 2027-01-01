@@ -4,7 +4,7 @@
 <section class="card bg-base-100 shadow">
   <div class="card-body">
     <h2 class="card-title">Housing comparison</h2>
-    {{ if .Data.Families }}
+    {{ if and .Data.Families (not .Guest) }}
     <form method="get" action="/housing/compare" class="flex gap-2 flex-wrap">
       <select class="select select-bordered" name="family_id">
         {{ range .Data.Families }}<option value="{{ .Id }}" {{ if eq $.Data.FamilyID .Id }}selected{{ end }}>{{ .Name }}</option>{{ end }}
@@ -13,7 +13,7 @@
     </form>
     {{ end }}
     {{ if .Data.FamilyID }}
-    <a class="btn btn-sm mt-2" href="/housing?family_id={{ .Data.FamilyID }}">Back to Housing</a>
+    <a class="btn btn-sm mt-2" href="/housing{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Back to Housing</a>
     <div class="mt-3 flex flex-wrap gap-2 text-xs">
       <span class="badge badge-outline">{{ .Data.VisibleHousingCount }} visible option{{ if ne .Data.VisibleHousingCount 1 }}s{{ end }} in comparison</span>
       {{ if gt .Data.HiddenHousingCount 0 }}
@@ -30,7 +30,7 @@
           <h2 class="card-title text-lg">{{ .Name }}</h2>
           <p class="text-xs opacity-70">{{ .GroupName }}</p>
           {{ template "partials/evaluation_comparison" . }}
-          <a class="link text-sm" href="/housing/{{ .HousingID }}?family_id={{ $.Data.FamilyID }}#evaluation">Edit evaluation</a>
+          <a class="link text-sm" href="/housing/{{ .HousingID }}{{ if not $.Guest }}?family_id={{ $.Data.FamilyID }}{{ end }}#evaluation">Edit evaluation</a>
           <div class="grid gap-3 mt-1">
             <div class="stat oz-stat-card bg-base-200 rounded-box">
               <div class="stat-title inline-flex items-center gap-1">Initial Payment{{ template "partials/help_tooltip" (dict "Key" "initial_downpayment_due_now" "Label" "Total Initial Payment Due Now") }}</div>
@@ -88,7 +88,7 @@
           <tr>
             <td class="font-medium">{{ .Name }}</td>
             <td>{{ .GroupName }}</td>
-            <td>{{ template "partials/evaluation_comparison" . }}<a class="link text-sm" href="/housing/{{ .HousingID }}?family_id={{ $.Data.FamilyID }}#evaluation">Edit evaluation</a></td>
+            <td>{{ template "partials/evaluation_comparison" . }}<a class="link text-sm" href="/housing/{{ .HousingID }}{{ if not $.Guest }}?family_id={{ $.Data.FamilyID }}{{ end }}#evaluation">Edit evaluation</a></td>
             <td>{{ cents .TotalInitialPaymentCents }}</td>
             <td>{{ cents .Affordability.UpfrontCostCents }}</td>
             <td>{{ cents .Affordability.MonthlyMortgageCents }}</td>

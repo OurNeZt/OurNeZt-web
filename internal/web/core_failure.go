@@ -5,7 +5,6 @@ import (
 
 	pb "github.com/OurNeZt/ournezt-web/internal/gen/proto/ournezt/v1"
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/csrf"
 	"google.golang.org/grpc/codes"
 )
 
@@ -43,9 +42,23 @@ func (a *App) renderCoreFailure(c *gin.Context, code codes.Code) bool {
 	c.Header("Cache-Control", "no-store")
 	c.Abort()
 	c.HTML(statusCode, "core_unavailable", ViewData{
-		CSPNonce:  c.GetString(cspNonceKey),
-		CSRFField: csrf.TemplateField(c.Request),
-		Title:     title, User: userFromContext(c), Error: message, MaintenanceNotice: a.maintenanceNotice(), Data: drafts,
+		CSPNonce: c.GetString(cspNonceKey),
+		Guest:    guestFrom(c), CSRFField: formFields(c),
+		Title: title, User: userFromContext(c), Error: message, MaintenanceNotice: a.maintenanceNotice(), Data: drafts,
 	})
 	return true
+}
+
+// A missing calculation must never be presented as a zero balance.
+func (a *App) calculationFailed(c *gin.Context, err error) {
+	if a.guestRequestFailed(c) {
+		return
+	}
+	if guestFrom(c) != nil {
+		a.guestProblem(c, grpcCode(err))
+		return
+	}
+	if !a.renderCoreFailure(c, grpcCode(err)) {
+		a.renderCoreFailure(c, codes.Unavailable)
+	}
 }

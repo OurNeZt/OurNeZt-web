@@ -20,7 +20,7 @@ func isAuthSubmission(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/login", "/change-password", "/profile/password", "/admin/users":
+	case "/start", "/example", "/login", "/change-password", "/profile/password", "/admin/users":
 		return true
 	default:
 		return false

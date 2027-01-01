@@ -29,7 +29,7 @@ type routeGroup struct {
 }
 
 var postGroups = []routeGroup{
-	{"login and logout", []string{"/login", "/logout"}},
+	{"login, logout and guest plans", []string{"/login", "/logout", "/start", "/example", "/guest/clear"}},
 	{"password and account", []string{"/change-password", "/profile/account", "/profile/password", "/profile/person", "/profile/person/:id"}},
 	{"admin", []string{"/admin/users", "/admin/users/:id/disable"}},
 	{"family", []string{"/families", "/families/join", "/families/:id/invite-code/regenerate"}},

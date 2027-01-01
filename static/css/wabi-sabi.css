@@ -320,3 +320,18 @@ h1.card-title { font-size: 2rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+
+.oz-guest {
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1.1rem;
+  border-left: 3px solid var(--oz-olive);
+  background: var(--oz-muted);
+  border-radius: .45rem;
+  font-size: .9rem;
+  color: var(--oz-ink);
+}
+.oz-guest strong { color: var(--oz-olive); }
+.oz-guest summary { cursor: pointer; color: var(--oz-clay); padding: .3rem 0; }
+.oz-guest details p { max-width: 78ch; }
+
+.oz-guest-privacy { margin: 1rem 0; }

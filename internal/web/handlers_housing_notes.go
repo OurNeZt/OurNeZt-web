@@ -1,7 +1,6 @@
 package web
 
 import (
-	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -31,5 +30,5 @@ func (a *App) saveHousingNotes(c *gin.Context) {
 		a.housingDetail(c)
 		return
 	}
-	c.Redirect(http.StatusFound, "/housing/"+urlQuerySafe(c.Param("id"))+"?flash=Housing+notes+saved#housing-notes")
+	a.planRedirect(c, "/housing/"+urlQuerySafe(c.Param("id"))+"?flash=Housing+notes+saved#housing-notes")
 }
