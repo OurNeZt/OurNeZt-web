@@ -75,13 +75,71 @@ func guestHTTP(t *testing.T, h http.Handler, path string, form url.Values, cooki
 
 func guestResponseCookie(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 	t.Helper()
+	var guest *http.Cookie
 	for _, cookie := range w.Result().Cookies() {
-		if cookie.Name == "__Host-ournezt_guest" && cookie.HttpOnly && cookie.Secure && cookie.SameSite == http.SameSiteLaxMode && cookie.Path == "/" && cookie.Domain == "" {
-			return cookie
+		if cookie.Name == "ournezt_guest" {
+			t.Fatal("legacy guest cookie issued")
+		}
+		if cookie.Name == "__Host-ournezt_guest" {
+			if guest != nil || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.Domain != "" {
+				t.Fatal("duplicate or unprotected guest cookie")
+			}
+			guest = cookie
 		}
 	}
-	t.Fatalf("missing protected guest cookie, status %d", w.Code)
-	return nil
+	if guest == nil {
+		t.Fatalf("missing protected guest cookie, status %d", w.Code)
+	}
+	return guest
+}
+
+func TestGuestSetupAgeBounds(t *testing.T) {
+	t.Chdir(filepath.Join("..", ".."))
+	g := &guestStub{}
+	router, err := NewRouter(config.Config{}, &core.Clients{Guest: g})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		input string
+		want  int32
+	}{
+		{"", 30}, {"1", 1}, {"120", 120}, {" 42 ", 42},
+		{"0", 0}, {"-1", 0}, {"121", 0}, {"1.5", 0}, {"abc", 0},
+		{"2147483648", 0}, {"4294967297", 0}, {"9223372036854775808", 0},
+	} {
+		g.created = nil
+		w := guestHTTP(t, router, "/start", url.Values{"age": {tc.input}}, nil)
+		if tc.want == 0 {
+			if w.Code != http.StatusBadRequest || g.created != nil {
+				t.Fatalf("invalid age %q reached Core or returned %d", tc.input, w.Code)
+			}
+		} else if w.Code != http.StatusSeeOther || g.created.GetPerson().GetAge() != tc.want {
+			t.Fatalf("age %q returned %d, want age %d", tc.input, w.Code, tc.want)
+		}
+	}
+}
+
+func TestGuestCookieAlwaysSecureInDevelopment(t *testing.T) {
+	t.Chdir(filepath.Join("..", ".."))
+	g := &guestStub{}
+	router, err := NewRouter(config.Config{AppEnv: "development", CookieSecure: false}, &core.Clients{Guest: g})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie := guestResponseCookie(t, guestHTTP(t, router, "/example", url.Values{}, nil))
+	if cookie.MaxAge <= 0 || cookie.Value != testGuestToken {
+		t.Fatal("missing credential or lifetime")
+	}
+	form := url.Values{"guest_version": {"plan.2"}, "confirm": {"delete-guest-plan"}}
+	cleared := guestResponseCookie(t, guestHTTP(t, router, "/guest/clear", form, cookie))
+	g.problem = codes.Unauthenticated
+	expired := guestResponseCookie(t, guestHTTP(t, router, "/dashboard", nil, cookie))
+	for _, deletion := range []*http.Cookie{cleared, expired} {
+		if deletion.Value != "" || deletion.MaxAge != -1 {
+			t.Fatal("guest cookie retained after clear or expiry")
+		}
+	}
 }
 
 func TestGuestWebLifecycle(t *testing.T) {

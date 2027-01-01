@@ -20,6 +20,7 @@ import (
 
 const guestTokenKey = "guest_token"
 const guestViewKey = "guest_view"
+const guestCookieName = "__Host-ournezt_guest"
 
 type guestView struct {
 	Plan                   *pb.GuestPlan
@@ -41,11 +42,18 @@ func formFields(c *gin.Context) template.HTML {
 	return fields
 }
 
-func (a *App) guestCookie() (string, bool) {
-	if a.cfg.CookieSecure || strings.EqualFold(a.cfg.AppEnv, "production") {
-		return "__Host-ournezt_guest", true
-	}
-	return "ournezt_guest", false
+// Guest credentials always use the same secure, host-only scope, including
+// when expiring the cookie. Account session settings cannot downgrade it.
+func setGuestCookie(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     guestCookieName,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func guestTime(seconds int64) string {
@@ -76,8 +84,7 @@ func guestMessage(c *gin.Context, code int, title, message string) {
 func (a *App) guestProblem(c *gin.Context, code codes.Code) {
 	switch code {
 	case codes.Unauthenticated:
-		name, secure := a.guestCookie()
-		http.SetCookie(c.Writer, clearSessionCookie(name, secure))
+		setGuestCookie(c.Writer, "", -1)
 		guestMessage(c, 410, "Guest plan unavailable", "This plan expired or was cleared. You can start a new plan.")
 	case codes.Aborted:
 		guestMessage(c, 409, "Your plan changed", "Another tab changed the plan or you switched sessions. This form was not saved. Reopen your plan and review the latest changes.")
@@ -139,8 +146,7 @@ func (a *App) guestAccess(planning bool) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		name, _ := a.guestCookie()
-		cookie, err := c.Request.Cookie(name)
+		cookie, err := c.Request.Cookie(guestCookieName)
 		if err != nil || cookie.Value == "" {
 			if version != "" || (planning && c.Request.Method == http.MethodGet && c.Request.URL.Path == "/dashboard" && c.Query("started") == "1") {
 				guestMessage(c, 410, "Guest cookie missing", "Enable first-party cookies to use this browser. A cleared cookie cannot be restored. Any plan already created will expire automatically.")
@@ -214,19 +220,19 @@ func (a *App) createGuest(c *gin.Context) {
 				return
 			}
 		}
-		age := 30
+		age := int32(30)
 		if v := strings.TrimSpace(c.PostForm("age")); v != "" {
-			var err error
-			age, err = strconv.Atoi(v)
-			if err != nil || age < 1 || age > 120 {
+			parsed, err := strconv.ParseInt(v, 10, 32)
+			if err != nil || parsed < 1 || parsed > 120 {
 				a.guestProblem(c, codes.InvalidArgument)
 				return
 			}
+			age = int32(parsed)
 		}
 		req.Start = &pb.CreateGuestPlanRequest_Person{Person: &pb.PersonProfile{
 			Name:                    "Me",
 			RelationshipLabel:       "occupant",
-			Age:                     int32(age),
+			Age:                     age,
 			EmploymentStatus:        "full_time_employee",
 			GrossMonthlyIncomeCents: parseMoneyCents(c.PostForm("gross_monthly_income")),
 			MonthlyExpensesCents:    parseMoneyCents(c.PostForm("monthly_expenses")),
@@ -244,8 +250,7 @@ func (a *App) createGuest(c *gin.Context) {
 		a.guestProblem(c, codes.Internal)
 		return
 	}
-	name, secure := a.guestCookie()
-	http.SetCookie(c.Writer, sessionCookie(name, resp.Credential, remaining, secure))
+	setGuestCookie(c.Writer, resp.Credential, int(remaining/time.Second))
 	c.Redirect(http.StatusSeeOther, "/dashboard?started=1")
 }
 
@@ -266,7 +271,6 @@ func (a *App) clearGuest(c *gin.Context) {
 		a.guestProblem(c, grpcCode(err))
 		return
 	}
-	name, secure := a.guestCookie()
-	http.SetCookie(c.Writer, clearSessionCookie(name, secure))
+	setGuestCookie(c.Writer, "", -1)
 	c.Redirect(http.StatusSeeOther, "/?flash=Guest+plan+cleared")
 }
