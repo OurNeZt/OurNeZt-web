@@ -13,7 +13,7 @@
 {{ $csrf := .CSRFField }}
 {{ with .Data }}
 <section id="evaluation" class="card bg-base-100 shadow mt-6"><div class="card-body gap-4">
-  <div class="flex flex-wrap gap-3 items-center justify-between"><h2 class="card-title">Housing Evaluation</h2><a class="btn btn-sm" href="/housing/checklist?family_id={{ .FamilyID }}">Manage family checklist</a></div>
+  <div class="flex flex-wrap gap-3 items-center justify-between"><h2 class="card-title">Housing Evaluation</h2><a class="btn btn-sm" href="/housing/checklist{{ if not $.Guest }}?family_id={{ .FamilyID }}{{ end }}">Manage checklist</a></div>
   {{ if .EvaluationError }}<div class="alert alert-error">Unable to load evaluation: {{ .EvaluationError }}</div>
   {{ else }}
   {{ template "partials/evaluation_summary" .Evaluation.GetSummary }}
@@ -42,7 +42,7 @@
       <label class="oz-field"><span>Notes for this home</span><textarea class="textarea textarea-bordered w-full" name="notes" rows="3" maxlength="5000" placeholder="What works, what is risky, and what needs checking">{{ .Answer.Notes }}</textarea></label>
       <button class="btn btn-primary btn-sm self-start" type="submit">Save {{ .Criterion.Name }}</button>
     </div></form>
-  {{ else }}<p class="text-sm">Create your family checklist to start evaluating this home.</p>{{ end }}
+  {{ else }}<p class="text-sm">Create your checklist to start evaluating this home.</p>{{ end }}
   </div>
   {{ end }}
 </div></section>

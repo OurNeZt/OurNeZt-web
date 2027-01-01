@@ -9,6 +9,7 @@ import (
 	"github.com/OurNeZt/ournezt-web/internal/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -55,9 +56,10 @@ func rpcDeadline(timeout time.Duration) grpc.UnaryClientInterceptor {
 			err = invoker(ctx, method, req, reply, cc, opts...)
 		}
 		code := status.Code(err)
-		if code == codes.DeadlineExceeded || code == codes.Unavailable {
+		md, _ := metadata.FromOutgoingContext(ctx)
+		if code == codes.DeadlineExceeded || code == codes.Unavailable || (code != codes.OK && len(md.Get("x-guest-token")) != 0) {
 			if failure, ok := ctx.Value(requestFailureKey{}).(*requestFailure); ok {
-				failure.code.Store(int32(code))
+				failure.code.CompareAndSwap(0, int32(code))
 			}
 		}
 		return err

@@ -1,15 +1,16 @@
 package web
 
 import (
+	"errors"
 	"strings"
 
 	ourneztv1 "github.com/OurNeZt/ournezt-web/internal/gen/proto/ournezt/v1"
 	"github.com/gin-gonic/gin"
 )
 
-func (a *App) projectedHousingTakeHomeCents(c *gin.Context, people []*ourneztv1.PersonProfile, option *ourneztv1.HousingOption, fallback int64) int64 {
+func (a *App) projectedHousingTakeHomeCents(c *gin.Context, people []*ourneztv1.PersonProfile, option *ourneztv1.HousingOption, fallback int64) (int64, error) {
 	if len(people) == 0 {
-		return fallback
+		return fallback, nil
 	}
 
 	overrideByPersonID := housingProjectedIncomeOverrideIndex(option)
@@ -31,9 +32,11 @@ func (a *App) projectedHousingTakeHomeCents(c *gin.Context, people []*ourneztv1.
 			MonthlyWageCents: wage,
 			EmploymentStatus: status,
 		})
-		if cpfErr != nil || cpfResp == nil {
-			total += wage
-			continue
+		if cpfErr != nil {
+			return 0, cpfErr
+		}
+		if cpfResp == nil {
+			return 0, errors.New("missing CPF result")
 		}
 
 		takeHome := wage - cpfResp.GetEmployeeCents()
@@ -44,9 +47,9 @@ func (a *App) projectedHousingTakeHomeCents(c *gin.Context, people []*ourneztv1.
 	}
 
 	if total <= 0 {
-		return fallback
+		return fallback, nil
 	}
-	return total
+	return total, nil
 }
 
 func (a *App) projectedHousingGrossIncomeCents(people []*ourneztv1.PersonProfile, option *ourneztv1.HousingOption, fallback int64) int64 {

@@ -4,7 +4,7 @@
     <div class="max-w-6xl mx-auto px-6 py-4 oz-footer-inner">
       <p class="text-xs"><span class="oz-footer-brand">OurNeZt</span><span id="ozFooterYear"></span></p>
       <p class="oz-footer-note">Made with care, for the life you're building.</p>
-      {{ if .User }}
+      {{ if and .User (not .Guest) }}
       <nav class="oz-footer-links" aria-label="Help and account links">
         <a href="/faq">Help &amp; guidance</a>
         <button type="button" id="ozStartTour">Quick tour</button>
@@ -14,7 +14,7 @@
     </div>
   </footer>
 
-  {{ if .User }}
+  {{ if and .User (not .Guest) }}
   <div id="ozTourPromptBackdrop" class="oz-tour-prompt-backdrop hidden" aria-hidden="true">
     <section class="oz-tour-prompt" role="dialog" aria-modal="true" aria-labelledby="ozTourPromptTitle">
       <h2 id="ozTourPromptTitle" class="text-base font-semibold">Start Interactive Tour?</h2>
@@ -228,7 +228,8 @@
 
       const forcePasswordChange = {{ if and .User .User.MustChangePassword }}true{{ else }}false{{ end }};
       const isAdmin = {{ if and .User (eq .User.Role "admin") }}true{{ else }}false{{ end }};
-      const userID = {{ if .User }}{{ printf "%q" .User.ID }}{{ else }}""{{ end }};
+      const userID = {{ if and .User (not .Guest) }}{{ printf "%q" .User.ID }}{{ else }}""{{ end }};
+      if (!userID) return;
       const storage = window.localStorage;
       const path = window.location.pathname;
       const isFamilyDetail = /^\/families\/[^/]+$/.test(path);

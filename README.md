@@ -368,6 +368,20 @@ For manual checks, use disposable accounts in `/admin/users`, the first-login `/
 
 ---
 
+## Guest planning
+
+Deploy Core with migration 000009 and its GuestService before upgrading Web. No Web retention settings are required. Web uses the deadlines returned by Core and displays them in Singapore time.
+
+- The introduction at `/` and setup at `/start` create no planning records on a first visit. Submitting the optional budget or choosing the fictional example creates a plan. Blank amounts count as zero. The starter profile assumes full-time employment and defaults to age 30 when omitted. People lets visitors change these assumptions. Housing is optional.
+- Each browser has a separate server-managed plan. A fictional example stays labeled throughout the session. Clear it before starting a personal plan. Creation requests cannot replace an active guest plan. Signing in gives the account priority, without importing, claiming or deleting guest data. Sign out to return to that browser's guest plan. Clear it before leaving a shared device.
+- Only solo planning routes and help accept a guest. Membership, invitations, account management, password changes and administration retain account authorization. The guest scope comes from Core. Existing accounts use their existing sessions and households without conversion.
+- Production uses the host-only Secure, HttpOnly, SameSite=Lax cookie `__Host-ournezt_guest`. Local HTTP development uses `ournezt_guest`. Keep HTTPS, trusted proxies, request limits and the existing CSRF configuration in place. Bound creation at the public ingress as well as Web's IP and concurrency limits. Each Web replica has its own in-memory limiter.
+- The credential stays out of markup, query strings, JavaScript storage, application logs and analytics. Only the server sends it to Core. Store no form bodies or credentials in ingress logs. Browser forms use POST with CSRF and a non-secret plan version. Two tabs can read the same version. The first committed change wins and the stale tab must reopen and review the latest plan. A form from a guest tab cannot edit a signed-in account.
+- Opening a guest page resolves the credential and refreshes idle access up to the absolute deadline. If Core rejects an expired or revoked token, Web clears the cookie and offers a fresh start. The browser drops the cookie at the absolute deadline. With no cookie, the site cannot identify or restore a prior plan. Clearing cookies alone leaves server data to expire. Blocked cookies can prevent CSRF verification or prevent access immediately after creation.
+- Clear requires a confirmation page and an explicit deletion POST. Only a confirmed clear gets a success redirect. Timeouts or unavailable services can leave a write outcome unknown. Check the current plan before resubmitting. Core manages bounded expiry cleanup and backup handling is separate.
+
+Run `go test ./...` for route, CSRF and failure coverage. Set `GUEST_TEST_CORE_ADDR` to a disposable, migrated local Core instance with plaintext enabled for that isolated test, then run `go test ./internal/web -run TestGuestJourneyWithCore -count=1`. The test creates and deletes example and personal plans. It exercises profiles, budgets, homes, comparison, groups, checklist, evaluation, notes, stale tabs and revocation.
+
 ## Authentication Protections
 
 ### CSRF Protection

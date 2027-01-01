@@ -4,7 +4,7 @@
 <section class="card bg-base-100 shadow max-w-3xl mx-auto">
   <div class="card-body">
     <h1 class="card-title">{{ if .Data.IsEdit }}Edit Profile{{ else }}Add Profile{{ end }}</h1>
-    {{ if .Data.ManagedByOwner }}
+    {{ if .Guest }}<p>Use a nickname for each person in your plan.</p>{{ else if .Data.ManagedByOwner }}
     <p class="text-sm opacity-75">Use this form for household occupants who do not have their own account.</p>
     {{ else }}
     <p class="text-sm opacity-75">This is your own financial profile for planning and comparisons.</p>

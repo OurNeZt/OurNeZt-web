@@ -17,6 +17,7 @@ import (
 )
 
 type Clients struct {
+	Guest     ourneztv1.GuestServiceClient
 	conn      *grpc.ClientConn
 	Auth      ourneztv1.AuthServiceClient
 	Family    ourneztv1.FamilyServiceClient
@@ -75,6 +76,7 @@ func NewClients(ctx context.Context, cfg config.Config, loggers ...*slog.Logger)
 
 	return &Clients{
 		conn:      conn,
+		Guest:     ourneztv1.NewGuestServiceClient(conn),
 		Auth:      ourneztv1.NewAuthServiceClient(conn),
 		Family:    ourneztv1.NewFamilyServiceClient(conn),
 		Person:    ourneztv1.NewPersonServiceClient(conn),

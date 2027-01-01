@@ -5,7 +5,7 @@
     <span class="oz-page-icon">{{ template "partials/nav_icon" "overview" }}</span>
     <h1 id="dashboard-title">Overview</h1>
   </div>
-    {{ if .Data.Families }}
+    {{ if and .Data.Families (not .Guest) }}
     <form method="get" action="/dashboard" class="oz-household-switch">
       <label for="dashboard-household">Planning for</label>
       <select id="dashboard-household" class="select select-bordered" name="family_id">
@@ -16,6 +16,7 @@
     {{ end }}
 </section>
 {{ if .Data.Dashboard }}
+{{ if .Guest }}<p class="mb-4">Blank amounts count as zero. <a class="link" href="/people">Review people and CPF inputs</a> or <a class="link" href="/housing/new">add a home</a> to compare costs.</p>{{ end }}
 <div class="oz-section-intro"><h2>Monthly snapshot</h2><p>SGD / month</p></div>
 <div class="oz-metrics">
   <div class="oz-metric oz-metric-income"><div class="oz-metric-header"><p class="oz-metric-label">Take-home income</p><span class="oz-metric-icon">{{ template "partials/finance_icon" "income" }}</span></div><p class="oz-metric-value">{{ cents .Data.Income.TakeHomeIncomeCents }}</p><p class="oz-metric-note">After deductions</p></div>
@@ -50,10 +51,10 @@
 {{ if .Data.Housing }}
 <section class="card bg-base-100 shadow mt-4"><div class="card-body"><h2 class="card-title text-base">Your home shortlist</h2>
   <div class="grid gap-3 md:grid-cols-2">{{ range .Data.Housing }}<article class="border border-base-300 rounded-box p-4">
-    <h3 class="font-semibold"><a class="link" href="/housing/{{ .Id }}?family_id={{ $.Data.FamilyID }}#evaluation">{{ .Name }}</a></h3>
+    <h3 class="font-semibold"><a class="link" href="/housing/{{ .Id }}{{ if not $.Guest }}?family_id={{ $.Data.FamilyID }}{{ end }}#evaluation">{{ .Name }}</a></h3>
     {{ template "partials/evaluation_summary" .Evaluation }}
   </article>{{ end }}</div>
-  <a class="link text-sm" href="/housing/compare?family_id={{ .Data.FamilyID }}">Compare visible homes</a>
+  <a class="link text-sm" href="/housing/compare{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Compare visible homes</a>
 </div></section>
 {{ end }}
 <section class="card bg-base-100 shadow mt-4">
@@ -81,9 +82,9 @@
   </div>
 </section>
 <div class="mt-6 flex gap-2 flex-wrap">
-  <a class="btn btn-sm" href="/people?family_id={{ .Data.FamilyID }}">Manage Profiles</a>
-  <a class="btn btn-sm" href="/housing?family_id={{ .Data.FamilyID }}">Manage Housing</a>
-  <a class="btn btn-sm" href="/housing/compare?family_id={{ .Data.FamilyID }}">Compare Housing</a>
+  <a class="btn btn-sm" href="/people{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Manage Profiles</a>
+  <a class="btn btn-sm" href="/housing{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Manage Housing</a>
+  <a class="btn btn-sm" href="/housing/compare{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Compare Housing</a>
 </div>
 <script nonce="{{ $.CSPNonce }}" src="/static/vendor/chart.umd.js"></script>
 <script nonce="{{ $.CSPNonce }}">

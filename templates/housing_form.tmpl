@@ -115,7 +115,7 @@
       </div>
       <div class="md:col-span-2 flex flex-wrap gap-2">
         <button class="btn btn-primary" type="submit">Save</button>
-        <a class="btn" href="/housing?family_id={{ .Data.FamilyID }}">Cancel</a>
+        <a class="btn" href="/housing{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Cancel</a>
       </div>
       <section class="md:col-span-2 card border border-base-300" id="dia_income_section">
         <div class="card-body p-4">
@@ -139,7 +139,7 @@
             </table>
           </div>
           {{ else }}
-          <div class="alert oz-alert-soft text-sm">No family profiles found yet. Add people in Profiles first.</div>
+          <div class="alert oz-alert-soft text-sm">Add a profile in People to estimate future income.</div>
           {{ end }}
         </div>
       </section>

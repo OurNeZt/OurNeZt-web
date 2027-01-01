@@ -17,7 +17,7 @@
         </div>
         {{ end }}
       </div>
-      {{ if .Data.Families }}
+      {{ if and .Data.Families (not .Guest) }}
       <form method="get" action="/housing" class="oz-household-switch">
         <select class="select select-bordered" name="family_id" aria-label="Household">
           {{ range .Data.Families }}<option value="{{ .Id }}" {{ if eq $.Data.FamilyID .Id }}selected{{ end }}>{{ .Name }}</option>{{ end }}
@@ -29,10 +29,10 @@
 
     {{ if .Data.FamilyID }}
     <div class="flex flex-wrap gap-2">
-      <a class="btn btn-primary btn-sm" href="/housing/new?family_id={{ .Data.FamilyID }}">Add Housing Option</a>
-      <a class="btn btn-sm" href="/housing/checklist?family_id={{ .Data.FamilyID }}">Family Checklist</a>
-      <a class="btn btn-sm" href="/housing/compare?family_id={{ .Data.FamilyID }}">Compare Visible Options</a>
-      <a class="btn btn-sm" href="/dashboard?family_id={{ .Data.FamilyID }}">Back to Dashboard</a>
+      <a class="btn btn-primary btn-sm" href="/housing/new{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Add Housing Option</a>
+      <a class="btn btn-sm" href="/housing/checklist{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Home checklist</a>
+      <a class="btn btn-sm" href="/housing/compare{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Compare Visible Options</a>
+      <a class="btn btn-sm" href="/dashboard{{ if not $.Guest }}?family_id={{ .Data.FamilyID }}{{ end }}">Back to Dashboard</a>
     </div>
 
     <section class="card oz-panel">
@@ -153,8 +153,8 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                  <a class="btn btn-xs" href="/housing/{{ $option.Id }}?family_id={{ $.Data.FamilyID }}">View</a>
-                  <a class="btn btn-xs" href="/housing/{{ $option.Id }}/edit?family_id={{ $.Data.FamilyID }}">Edit</a>
+                  <a class="btn btn-xs" href="/housing/{{ $option.Id }}{{ if not $.Guest }}?family_id={{ $.Data.FamilyID }}{{ end }}">View</a>
+                  <a class="btn btn-xs" href="/housing/{{ $option.Id }}/edit{{ if not $.Guest }}?family_id={{ $.Data.FamilyID }}{{ end }}">Edit</a>
                   <form method="post" action="/housing/{{ $option.Id }}/delete" class="m-0">{{ $csrf }}
                     <input type="hidden" name="family_id" value="{{ $.Data.FamilyID }}">
                     <button class="btn btn-xs btn-error" type="submit">Delete</button>
